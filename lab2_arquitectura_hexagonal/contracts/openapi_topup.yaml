@@ -1,0 +1,143 @@
+
+openapi: 3.1.0
+
+info:
+  title: API de Recargas Telefonicas
+  version: 1.0.0
+  description: API para gestionar transacciones de recargas telefonicas con soporte de idempotencia.
+
+servers:
+  - url: http://localhost:8080
+    description: Servidor local de desarrollo
+
+paths:
+  /v1/topups:
+    post:
+      summary: Crear una nueva recarga
+      description: Crea una recarga y utiliza una clave de idempotencia para evitar debitos duplicados.
+      operationId: crearRecarga
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Clave UUID version 4 para identificar una solicitud unica.
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopupRequest'
+      responses:
+        '201':
+          description: Recarga creada correctamente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopupResponse'
+        '400':
+          description: Solicitud incorrecta o clave de idempotencia ausente o invalida.
+        '409':
+          description: Conflicto con una transaccion existente.
+        '422':
+          description: Los datos enviados no superan las validaciones de negocio.
+
+  /v1/topups/{transaction_id}:
+    put:
+      summary: Actualizar una transaccion de recarga
+      description: Operacion idempotente para actualizar una transaccion identificada.
+      operationId: actualizarRecarga
+      parameters:
+        - name: transaction_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopupRequest'
+      responses:
+        '200':
+          description: Transaccion actualizada correctamente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopupResponse'
+        '400':
+          description: Solicitud incorrecta.
+        '409':
+          description: Conflicto con el estado actual de la transaccion.
+        '422':
+          description: Datos que no superan las validaciones de negocio.
+
+    get:
+      summary: Consultar una transaccion
+      operationId: consultarRecarga
+      parameters:
+        - name: transaction_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Transaccion encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopupResponse'
+        '400':
+          description: Identificador incorrecto.
+        '422':
+          description: No fue posible procesar la consulta.
+
+components:
+  schemas:
+    TopupRequest:
+      type: object
+      required:
+        - msisdn
+        - monto_centavos
+      properties:
+        msisdn:
+          type: string
+          description: Numero telefonico internacional en formato E.164.
+          pattern: '^\+[1-9]\d{6,14}$'
+          example: '+584121234567'
+        monto_centavos:
+          type: integer
+          format: int64
+          minimum: 100
+          description: Monto de la recarga expresado en centavos.
+          example: 5000
+
+    TopupResponse:
+      type: object
+      required:
+        - transaction_id
+        - msisdn
+        - monto_centavos
+        - estado
+      properties:
+        transaction_id:
+          type: string
+          example: 'TXN-001'
+        msisdn:
+          type: string
+          example: '+584121234567'
+        monto_centavos:
+          type: integer
+          format: int64
+          example: 5000
+        estado:
+          type: string
+          enum:
+            - PENDIENTE
+            - APROBADA
+            - RECHAZADA
