@@ -1,0 +1,44 @@
+# PostgreSQL 16 + clúster ScyllaDB 5.4 de 3 nodos (RF=3 => LOCAL_QUORUM real)
+services:
+  postgres:
+    image: postgres:16
+    container_name: pg16-bss
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: unefa_bss
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d unefa_bss"]
+      interval: 5s
+      retries: 10
+
+  scylla-node1:
+    image: scylladb/scylla:5.4
+    container_name: scylla-node1
+    command: --smp 1 --memory 750M --overprovisioned 1 --developer-mode 1 --seeds=scylla-node1
+    ports: ["9042:9042"]
+    healthcheck:
+      test: ["CMD-SHELL", "nodetool status | grep -q '^UN'"]
+      interval: 15s
+      retries: 20
+      start_period: 40s
+
+  scylla-node2:
+    image: scylladb/scylla:5.4
+    container_name: scylla-node2
+    command: --smp 1 --memory 750M --overprovisioned 1 --developer-mode 1 --seeds=scylla-node1
+    depends_on:
+      scylla-node1: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "nodetool status | grep -q '^UN'"]
+      interval: 15s
+      retries: 20
+      start_period: 40s
+
+  scylla-node3:
+    image: scylladb/scylla:5.4
+    container_name: scylla-node3
+    command: --smp 1 --memory 750M --overprovisioned 1 --developer-mode 1 --seeds=scylla-node1
+    depends_on:
+      scylla-node2: { condition: service_healthy }
