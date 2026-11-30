@@ -1,0 +1,50 @@
+
+syntax = "proto3";
+
+package bss;
+
+option go_package = "unefa-lp2/lab5_ddd_grpc_y_resiliencia/proto;bss";
+
+// Servicio de facturación convergente 5G.
+service ConvergentBillingService {
+
+  // Autoriza y cobra una sesión de datos.
+  rpc AuthorizeAndChargeDataSession(ChargeDataSessionRequest)
+      returns (ChargeDataSessionResponse);
+
+  // Transmite eventos de telemetría de las celdas 5G.
+  rpc StreamCellTelemetryEvents(CellTelemetryRequest)
+      returns (stream CellTelemetryEvent);
+}
+
+// Solicitud de autorización y cobro.
+message ChargeDataSessionRequest {
+  string idempotency_key = 1;
+  string subscriber_id = 2;
+  string session_id = 3;
+  int64 amount_centavos = 4;
+  string currency = 5;
+}
+
+// Resultado de la operación de cobro.
+message ChargeDataSessionResponse {
+  bool authorized = 1;
+  string transaction_id = 2;
+  int64 charged_amount_centavos = 3;
+  string message = 4;
+}
+
+// Solicitud de telemetría.
+message CellTelemetryRequest {
+  string idempotency_key = 1;
+  string cell_id = 2;
+}
+
+// Evento de telemetría transmitido por el servidor.
+message CellTelemetryEvent {
+  string event_id = 1;
+  string cell_id = 2;
+  double signal_strength = 3;
+  int64 connected_devices = 4;
+  int64 timestamp_unix = 5;
+}
